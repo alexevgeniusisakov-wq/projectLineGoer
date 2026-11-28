@@ -1,22 +1,28 @@
+// Библиотеки
+#pragma region Библиотеки
 #define AzimovDriver
 #define pastVersion
 
 #include "Driver.h"
 
-Driver driver;
-
 // Настройки
-#define SpeedMove 80
-#define MaxCorrect 80
+#pragma region Настройки
+#define SpeedMove 80 // дефолтная скорость движения
+#define MaxCorrect 80 // Максимальное отклонение от базовой скорости
+#define timeToCorrect 250 // Время между пересчетами (ms)
+
+// Объекты
+#pragma region Объекты
+Driver driver; // создали объект драйвера
 
 //Переменные Насткойки
 bool isInvers = false;
 
-// Пины датчиков
-const uint8_t dataPins[]  = {A0, A1, A2, A3, A4};
+// Константы
+const uint8_t dataPins[]  = {A0, A1, A2, A3, A4}; // пин каждого из датчков
 const uint8_t datasCount  = sizeof(dataPins) / sizeof(uint8_t);
-const uint8_t lowsSpeed   = SpeedMove - MaxCorrect;
-const uint8_t hightsSpeed = SpeedMove + MaxCorrect;
+const uint8_t lowsSpeed   = SpeedMove - MaxCorrect; // минимальная скорость
+const uint8_t hightsSpeed = SpeedMove + MaxCorrect; // максиальная скорость
 const uint8_t Kp = MaxCorrect / datasCount;  // Коэффициент пропорциональной регуляции смещения
 
 // Состаяния датчиков
@@ -28,6 +34,8 @@ void getDatas();
 void checkInversion();
 void lineGoing();
 
+// Программа
+#pragma region Программа
 
 void setup() {
   for (uint8_t i = 0; i < datasCount; i++) {
@@ -37,7 +45,7 @@ void setup() {
   pinMode(3, OUTPUT);   // trigger ультразвукового датчика
   pinMode(2, INPUT);    // echo ультразвукового датчика
 
-  while (measureDistance(3, 2) > 20);
+  while (measureDistance(3, 2) > 20){}
   driver.forward();
   delay(2000);
 }
@@ -47,6 +55,7 @@ void loop() {
   if (timer <= millis()){
     checkInversion();
     lineGoing();
+    timer += timeToCorrect;
   }
 }
 

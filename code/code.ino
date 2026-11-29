@@ -11,12 +11,20 @@
 #define MaxCorrect 80 // Максимальное отклонение от базовой скорости
 #define timeToCorrect 250 // Время между пересчетами (ms)
 
+// Настройки слалома
+#define ObstacleDistance 20   // расстояние до препятствия (см), при котором начинается объезд
+#define SlalomSpeed 60        // скорость движения в стороны при сведении с линии
+#define SlalomTimeMs 400      // длительность сведения с линии (ms)
+#define TriggerPin 3          // пин trigger ультразвукового датчика
+#define EchoPin 2             // пин echo ультразвукового датчика
+
 // Объекты
 #pragma region Объекты
 Driver driver; // создали объект драйвера
 
 //Переменные Насткойки
 bool isInvers = false;
+bool slalomDir = true; // направление сведения с линии (true — вправо, false — влево)
 
 // Константы
 const uint8_t dataPins[]  = {A0, A1, A2, A3, A4}; // пин каждого из датчков
@@ -33,6 +41,8 @@ int8_t countOffset();
 void getDatas();
 void checkInversion();
 void lineGoing();
+bool slalom();
+float measureDistance(int triggerPin, int echoPin);
 
 // Программа
 #pragma region Программа
@@ -42,11 +52,11 @@ void setup() {
     pinMode(dataPins[i], INPUT);
     datas[i] = 0;
   }
-  pinMode(3, OUTPUT);   // trigger ультразвукового датчика
-  pinMode(2, INPUT);    // echo ультразвукового датчика
+  pinMode(TriggerPin, OUTPUT);   // trigger ультразвукового датчика
+  pinMode(EchoPin, INPUT);       // echo ультразвукового датчика
 
-  while (measureDistance(3, 2) > 20){}
-  driver.forward();
+  while (measureDistance(TriggerPin, EchoPin) > ObstacleDistance){}
+  driver.forward(SpeedMove);
   delay(2000);
 }
 
@@ -54,7 +64,9 @@ void loop() {
   static uint32_t timer = millis() -1;
   if (timer <= millis()){
     checkInversion();
-    lineGoing();
+    if (!slalom()) {
+      lineGoing();
+    }
     timer += timeToCorrect;
   }
 }
@@ -72,6 +84,36 @@ void lineGoing() {
   rightSpeed = constrain(rightSpeed, -255, 255);
 
   driver.go(leftSpeed, rightSpeed);
+}
+
+// Слалом: при обнаружении препятствия намеренно сводит робота с линии
+// в одну сторону по флагу slalomDir. Возвращает true, если объезд активен.
+bool slalom() {
+  static bool active = false;
+  static uint32_t startTime = 0;
+
+  if (!active && measureDistance(TriggerPin, EchoPin) < ObstacleDistance) {
+    active = true;
+    startTime = millis();
+  }
+
+  if (active) {
+    // Едем в сторону, уводя робота с линии (направление — по флагу)
+    if (slalomDir) {
+      driver.go(SlalomSpeed, -SlalomSpeed);  // вправо
+    } else {
+      driver.go(-SlalomSpeed, SlalomSpeed);  // влево
+    }
+
+    // По истечении времени сведения — останавливаем объезд
+    if (millis() - startTime >= SlalomTimeMs) {
+      active = false;
+      slalomDir = !slalomDir; // меняем флаг в конце функции в ифе на срабатывание
+    }
+    return true;
+  }
+
+  return false;
 }
 
 // Определение инверсной линии по двум крайним датчикам:

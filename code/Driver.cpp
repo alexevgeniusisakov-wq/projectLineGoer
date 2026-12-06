@@ -3,9 +3,7 @@
 
 // Конструктор по умолчанию
 Driver::Driver() {
-  #ifdef ConstructorInit
   ConstructorInit()
-  #endif
 }
 
 // Пользовательский конструктор

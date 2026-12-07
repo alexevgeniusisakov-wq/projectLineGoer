@@ -142,7 +142,6 @@ bool slalom() {
   static uint32_t endTime = 0;
   static uint8_t sector = 0;
   float dist = 0;
-  
   if(!active) {
     dist = measureDistance(TriggerPin, EchoPin);
     if (dist < ObstacleDistance && dist != 0) {

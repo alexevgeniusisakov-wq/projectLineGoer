@@ -7,11 +7,11 @@
 
 // Настройки
 #pragma region Настройки
-#define SpeedMove 45  // Дефолтная скорость движения
-#define MaxCorrect 10   // Максимальное отклонение от базовой скорости
+#define SpeedMove 55  // Дефолтная скорость движения
+#define MaxCorrect 25   // Максимальное отклонение от базовой скорости
 #define TimeToCorrect 30  // Время между пересчетами (ms)
-#define LeftMotorCorrect 0  // Статическая кооректеровка для левого мотора
-#define RightMotorCorrect 0   // Статическая кооректеровка для правого мотора
+#define LeftMotorCorrect (-5)  // Статическая кооректеровка для левого мотора
+#define RightMotorCorrect 5   // Статическая кооректеровка для правого мотора
 // #define INVERTION  // Переключатель авто-инверсии
 #define SLALOM   // Переключатель слалома
 // #define LOG  // Переключатель логирования
@@ -48,7 +48,7 @@ const float   Kp = MaxCorrect / datasCount;                     // Коэффи�
 const uint8_t Offset_of_slalom = OFFSET_of_slalom;              // Предвычисление смещения во время слалома
 const uint8_t Offset_after_slalom = OFFSET_after_slalom;        // Предвычисление смещения после слалома
 
-// Состаяния датчиков
+// Состаяния
 bool datas[datasCount];
 
 // Объекты
@@ -63,7 +63,7 @@ bool slalom();
 float measureDistance(int triggerPin, int echoPin);
 
 // Объект драйвера
-Driver driver(10, 12, 7, 11, 13, 8); 
+Driver driver(10, 12, 7, 11, 13, 8);
 
 class {
   public:
@@ -88,7 +88,7 @@ class {
     if(abs(result) != datasCount) {
       lastResult = result;
     }
-  log("offset: " + String(lastResult))
+    log("offset: " + String(lastResult))
     return lastResult;
   }
 }offset;
@@ -125,8 +125,8 @@ void loop() {
       checkInversion();
     #endif
     #ifdef SLALOM
-      bool active = slalom();
-      if(!active) {
+      bool isSlalom = slalom();
+      if(!isSlalom) {
         lineGoing();
       }
     #else
@@ -142,6 +142,7 @@ bool slalom() {
   static uint32_t endTime = 0;
   static uint8_t sector = 0;
   float dist = 0;
+  
   if(!active) {
     dist = measureDistance(TriggerPin, EchoPin);
     if (dist < ObstacleDistance && dist != 0) {
@@ -151,9 +152,7 @@ bool slalom() {
       log("SlalomStart")  // Логируем старт
       log("Sector: 0")    // Логируем начало 1го сектора
     }
-  }
-
-  if (active) {
+  } else {
     if(sector == 0) {
       driver.turnInPlace(slalomDir, SlalomSpeed);   // Едем в сторону, уводя робота с линии (направление — по флагу)
       if (millis() > endTime) {         // По истечении времени сведения — останавливаем cъезд

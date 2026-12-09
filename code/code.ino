@@ -10,8 +10,8 @@
 #define SpeedMove 55  // Дефолтная скорость движения
 #define MaxCorrect 25   // Максимальное отклонение от базовой скорости
 #define TimeToCorrect 30  // Время между пересчетами (ms)
-#define LeftMotorCorrect (-5)  // Статическая кооректеровка для левого мотора
-#define RightMotorCorrect 5   // Статическая кооректеровка для правого мотора
+#define LeftMotorCorrect 0.9f // Кооректеровка для левого мотора
+#define RightMotorCorrect 1.1f   // Кооректеровка для правого мотора
 // #define INVERTION  // Переключатель авто-инверсии
 #define SLALOM   // Переключатель слалома
 // #define LOG  // Переключатель логирования
@@ -98,6 +98,7 @@ class {
 
 void setup() {
   driver.setDeadZone(40);
+  driver.setCorrection(LeftMotorCorrect, RightMotorCorrect);
   for (uint8_t i = 0; i < datasCount; i++) {
     pinMode(dataPins[i], INPUT);
     datas[i] = 0;
@@ -162,8 +163,8 @@ bool slalom() {
       }
     } else if(sector == 1){
       int correction = offset.lastResult * Kp;
-      int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
-      int rightSpeed = SpeedMove + correction + RightMotorCorrect;
+      int leftSpeed  = SpeedMove - correction;
+      int rightSpeed = SpeedMove + correction;
 
       // Ограничение скорости допустимым диапазоном
       leftSpeed  = constrain(leftSpeed,  -255, 255);
@@ -198,8 +199,8 @@ void lineGoing() {
   int8_t Offset = offset.countOffset();
 
   int correction = Offset * Kp;
-  int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
-  int rightSpeed = SpeedMove + correction + RightMotorCorrect;
+  int leftSpeed  = SpeedMove - correction;
+  int rightSpeed = SpeedMove + correction;
 
   // Ограничение скорости допустимым диапазоном
   leftSpeed  = constrain(leftSpeed,  -255, 255);

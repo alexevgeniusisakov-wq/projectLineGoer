@@ -48,6 +48,11 @@ void Driver::setDeadZone(uint8_t MinMotorSpeedTmp) {
   deadZone = MinMotorSpeedTmp;
 }
 
+void Driver::setCorrection(float KpL, float KpR) {
+  leftMotor_CorrectKp = KpL;
+  rightMotor_CorrectKp = KpR;
+}
+
 
 // Методы управления движением
 //Полный мост вперёд
@@ -87,6 +92,9 @@ void Driver::setMotorSpeeds(int leftSpeed, int rightSpeed) {
   bool M1Direction;
   bool M2Direction;
   
+  leftSpeed  = leftSpeed  *  leftMotor_CorrectKp;
+  rightSpeed = rightSpeed * rightMotor_CorrectKp;
+
   if(abs(leftSpeed) < deadZone)leftSpeed = 0;
   if(abs(rightSpeed) < deadZone)rightSpeed = 0;
 

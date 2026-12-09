@@ -154,46 +154,41 @@ bool slalom() {
   }
 
   if (active) {
-    switch(sector){
-      case 0:
-        driver.turnInPlace(slalomDir, SlalomSpeed);   // Едем в сторону, уводя робота с линии (направление — по флагу)
-        if (millis() > endTime) {         // По истечении времени сведения — останавливаем cъезд
-          timeToCorrect = HardChechTime;  // Увеличиваем частоту
-          sector++;                       // Меняем часть сектора
-          log("Sector: 1")                // Логируем начало 2го сектора
-        }
-        break;
-      case 1:
-        int correction = offset.lastResult * Kp;
-        int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
-        int rightSpeed = SpeedMove + correction + RightMotorCorrect;
+    if(sector == 0) {
+      driver.turnInPlace(slalomDir, SlalomSpeed);   // Едем в сторону, уводя робота с линии (направление — по флагу)
+      if (millis() > endTime) {         // По истечении времени сведения — останавливаем cъезд
+        timeToCorrect = HardChechTime;  // Увеличиваем частоту
+        sector++;                       // Меняем часть сектора
+        log("Sector: 1")                // Логируем начало 2го сектора
+      }
+    } else if(sector == 1){
+      int correction = offset.lastResult * Kp;
+      int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
+      int rightSpeed = SpeedMove + correction + RightMotorCorrect;
 
-        // Ограничение скорости допустимым диапазоном
-        leftSpeed  = constrain(leftSpeed,  -255, 255);
-        rightSpeed = constrain(rightSpeed, -255, 255);
+      // Ограничение скорости допустимым диапазоном
+      leftSpeed  = constrain(leftSpeed,  -255, 255);
+      rightSpeed = constrain(rightSpeed, -255, 255);
 
-        driver.go(leftSpeed, rightSpeed);
+      driver.go(leftSpeed, rightSpeed);
 
-        if (isLineDetected()) {   // По нахождении на линиию — останавливаем дугу
-          timeToCorrect = TimeToCorrect; // Уменьшаем частоту
-          slalomDir = !slalomDir;   // Меняем направление дуги
-          sector++;                 // Меняем часть сектора
-          log("Sector: 2")          // Логируем начало 3го сектора
-        }
-        break;
-      case 2:
-        active = false;   // Выходим
-        sector = 0;       // Ресетаем
-        // Пререстовляем ↓ переменную на виртуальное значение ↓
-        offset.lastResult = (slalomDir) ? Offset_after_slalom : (0 - Offset_after_slalom);
-        delay(timeToCorrect);   // Ждем (защита)
-        log("SlalomStop")       // Логируем конец
-        break;
-      default:
-        sector = 0;     // Ресетаем
-        active = false;   // Выходим
-        log("SlalomStop")   // Логируем выход
-      break;  // !!! Конец !!!
+      if (isLineDetected()) {   // По нахождении на линиию — останавливаем дугу
+        timeToCorrect = TimeToCorrect; // Уменьшаем частоту
+        slalomDir = !slalomDir;   // Меняем направление дуги
+        sector++;                 // Меняем часть сектора
+        log("Sector: 2")          // Логируем начало 3го сектора
+      }
+    } else if(sector == 2){
+      active = false;   // Выходим
+      sector = 0;       // Ресетаем
+      // Пререстовляем ↓ переменную на виртуальное значение ↓
+      offset.lastResult = (slalomDir) ? Offset_after_slalom : (0 - Offset_after_slalom);
+      delay(timeToCorrect);   // Ждем (защита)
+      log("SlalomStop")       // Логируем конец
+    } else {
+      sector = 0;     // Ресетаем
+      active = false;   // Выходим
+      log("SlalomStop")   // Логируем выход
     }
   }
   return active;   // Возрощаем статус объезда

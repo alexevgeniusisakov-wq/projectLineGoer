@@ -11,8 +11,6 @@
   pinMode(rightSpeedPin, OUTPUT);  \
   pinMode(leftDirPin1, OUTPUT);  \
   pinMode(rightDirPin1, OUTPUT);
-
-
 #ifdef AzimovDriver
 #define ConstructorInit()   leftSpeedPin = 10;    \
   rightSpeedPin = 11;  \
@@ -33,7 +31,16 @@
   StdPinModesInit()
 #else
 #define AzimovDriver
+#define ConstructorInit()   leftSpeedPin = 10;    \
+  rightSpeedPin = 11;  \
+  leftDirPin1 = 12;  \
+  rightDirPin1 = 13;  \
+  leftDirPin2 = 0;  \
+  rightDirPin2 = 0;  \
+  driverType = 0;    \
+  StdPinModesInit()
 #endif
+
 
 #pragma region Class
 // Класс драйвера двигателей
@@ -91,22 +98,15 @@ class Driver {
 
       [[deprecated("Use setMotorSpeeds() instead")]]
       void Move(int s1, int s2) { setMotorSpeeds(s1, s2); }
-
-      #ifdef smooth_changing
         [[deprecated("Use setDeadZone() instead")]]
         void setStartSpeed(uint8_t s) { setDeadZone(s); }
 
+      #ifdef smooth_changing
         [[deprecated("Use update() instead")]]
         void Tick() { Update(); }
       #endif
     #endif
   private:
-    // Запрет конструктора
-    #ifdef offConstructure
-      Driver();
-    #endif
-
-
     // Внутрение методы
     void activateDirectionPin(uint8_t pin1, uint8_t pin2, uint8_t Direction, int Speed);
 

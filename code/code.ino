@@ -1,62 +1,206 @@
+// Библиотеки
+#pragma region Библиотеки
 #define AzimovDriver
 #define pastVersion
 
 #include "Driver.h"
 
-Driver driver;
-
 // Настройки
-#define SpeedMove 80
-#define MaxCorrect 80
+#pragma region Настройки
+#define SpeedMove 45  // Дефолтная скорость движения
+#define MaxCorrect 10   // Максимальное отклонение от базовой скорости
+#define TimeToCorrect 30  // Время между пересчетами (ms)
+#define LeftMotorCorrect 0  // Статическая кооректеровка для левого мотора
+#define RightMotorCorrect 0   // Статическая кооректеровка для правого мотора
+// #define INVERTION  // Переключатель авто-инверсии
+#define SLALOM   // Переключатель слалома
+// #define LOG  // Переключатель логирования
 
-//Переменные Насткойки
-bool isInvers = false;
+// Настройки слалома
+#define OFFSET_of_slalom 5               // Смещение для слалома (можно формулу)
+#define OFFSET_after_slalom datasCount   // Смещение после слалома (можно формулу)
+#define ObstacleDistance 10              // Расстояние до препятствия (см), при котором начинается объезд
+#define HardChechTime 5               // Время между пересчетами супер поиска (ms) 
+#define SectorTimeMs 250             // Длительность сведения с линии (ms)
+#define SlalomSpeed 70             // Скорость движения в стороны при сведении с линии
+#define TriggerPin 3             // Пин trigger ультразвукового датчика
+#define EchoPin 2                // Пин echo ультразвукового датчика
 
-// Пины датчиков
-const uint8_t dataPins[]  = {A0, A1, A2, A3, A4};
-const uint8_t datasCount  = sizeof(dataPins) / sizeof(uint8_t);
-const uint8_t lowsSpeed   = SpeedMove - MaxCorrect;
-const uint8_t hightsSpeed = SpeedMove + MaxCorrect;
-const uint8_t Kp = MaxCorrect / datasCount;  // Коэффициент пропорциональной регуляции смещения
+// Условная компиляция
+#pragma region Условная компиляция
+#ifdef LOG
+  // Печатаем
+  #define log(str) Serial.println(str); 
+#else 
+  // Ничего не делаем
+  #define log(str) 
+#endif
+
+// Переменные Насткойки
+bool isInvers = false;  // Флаг инверсии
+bool slalomDir = false;   // Направление сведения с линии (true — вправо, false — влево)
+uint8_t timeToCorrect = TimeToCorrect;  // Время между пересчетами
+
+// Константы
+const uint8_t dataPins[]  = {A0, A1, A2, A3, A4, A5, A6, A7};   // Пин каждого из датчков
+const uint8_t datasCount  = sizeof(dataPins) / sizeof(uint8_t); // Количество датчиков
+const float   Kp = MaxCorrect / datasCount;                     // Коэффициент пропорциональной регуляции смещения
+const uint8_t Offset_of_slalom = OFFSET_of_slalom;              // Предвычисление смещения во время слалома
+const uint8_t Offset_after_slalom = OFFSET_after_slalom;        // Предвычисление смещения после слалома
 
 // Состаяния датчиков
 bool datas[datasCount];
 
+// Объекты
+#pragma region Объекты
+
 // Прототипы функций
-int8_t countOffset();
+bool isLineDetected();
 void getDatas();
 void checkInversion();
 void lineGoing();
+bool slalom();
+float measureDistance(int triggerPin, int echoPin);
 
+// Объект драйвера
+Driver driver(10, 12, 7, 11, 13, 8); 
+
+class {
+  public:
+  // Последний результат смещения
+  int8_t lastResult = 0;
+
+  // Считает смещение линии от центра
+  int8_t countOffset(){
+    bool wasLine = 0;
+    uint8_t afterLine = 0;
+    uint8_t beforeLine = 0;
+    getDatas();
+    for(int i = 0; i < datasCount; i++){
+      if(datas[i]){
+        wasLine = true;
+      }else{
+        if(wasLine) afterLine++;
+        else beforeLine++;
+      }
+    }
+    int8_t result = afterLine - beforeLine;
+    if(abs(result) != datasCount) {
+      lastResult = result;
+    }
+  log("offset: " + String(lastResult))
+    return lastResult;
+  }
+}offset;
+
+// Программа
+#pragma region Программа
 
 void setup() {
+  driver.setDeadZone(40);
   for (uint8_t i = 0; i < datasCount; i++) {
     pinMode(dataPins[i], INPUT);
     datas[i] = 0;
   }
-  pinMode(3, OUTPUT);   // trigger ультразвукового датчика
-  pinMode(2, INPUT);    // echo ультразвукового датчика
+  pinMode(TriggerPin, OUTPUT);   // trigger ультразвукового датчика
+  pinMode(EchoPin, INPUT);       // echo ультразвукового датчика
 
-  while (measureDistance(3, 2) > 20);
-  driver.forward();
-  delay(2000);
+  #ifdef LOG
+    Serial.begin(115200);
+  #endif
+  log("Pgm was started")
+  float dist = 0;
+  while (dist == 0 || dist > 15){ delay(100); dist = measureDistance(TriggerPin, EchoPin); }
+  log("Going was started")
+  driver.forward(SpeedMove);
+  delay(500);
+  log("Line correcting was started")
 }
 
 void loop() {
-  static uint32_t timer = millis() -1;
+  static uint32_t timer = 0;
   if (timer <= millis()){
-    checkInversion();
-    lineGoing();
+    timer = millis() + timeToCorrect;
+    #ifdef INVERTION
+      checkInversion();
+    #endif
+    #ifdef SLALOM
+      bool active = slalom();
+      if(!active) {
+        lineGoing();
+      }
+    #else
+      lineGoing();
+    #endif
   }
+}
+
+/** Слалом: при обнаружении препятствия намеренно сводит робота с линии
+  * в одну сторону по флагу slalomDir. Возвращает true, если объезд активен.*/
+bool slalom() {
+  static bool active = false;
+  static uint32_t endTime = 0;
+  static uint8_t sector = 0;
+  float dist = 0;
+  if(!active) {
+    dist = measureDistance(TriggerPin, EchoPin);
+    if (dist < ObstacleDistance && dist != 0) {
+      active = true;
+      endTime = millis() + SectorTimeMs;
+      offset.lastResult = (slalomDir) ? Offset_of_slalom : (0 - Offset_of_slalom);
+      log("SlalomStart")  // Логируем старт
+      log("Sector: 0")    // Логируем начало 1го сектора
+    }
+  }
+
+  if (active) {
+    if(sector == 0) {
+      driver.turnInPlace(slalomDir, SlalomSpeed);   // Едем в сторону, уводя робота с линии (направление — по флагу)
+      if (millis() > endTime) {         // По истечении времени сведения — останавливаем cъезд
+        timeToCorrect = HardChechTime;  // Увеличиваем частоту
+        sector++;                       // Меняем часть сектора
+        log("Sector: 1")                // Логируем начало 2го сектора
+      }
+    } else if(sector == 1){
+      int correction = offset.lastResult * Kp;
+      int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
+      int rightSpeed = SpeedMove + correction + RightMotorCorrect;
+
+      // Ограничение скорости допустимым диапазоном
+      leftSpeed  = constrain(leftSpeed,  -255, 255);
+      rightSpeed = constrain(rightSpeed, -255, 255);
+
+      driver.go(leftSpeed, rightSpeed);
+
+      if (isLineDetected()) {   // По нахождении на линиию — останавливаем дугу
+        timeToCorrect = TimeToCorrect; // Уменьшаем частоту
+        slalomDir = !slalomDir;   // Меняем направление дуги
+        sector++;                 // Меняем часть сектора
+        log("Sector: 2")          // Логируем начало 3го сектора
+      }
+    } else if(sector == 2){
+      active = false;   // Выходим
+      sector = 0;       // Ресетаем
+      // Пререстовляем ↓ переменную на виртуальное значение ↓
+      offset.lastResult = (slalomDir) ? Offset_after_slalom : (0 - Offset_after_slalom);
+      delay(timeToCorrect);   // Ждем (защита)
+      log("SlalomStop")       // Логируем конец
+    } else {
+      sector = 0;     // Ресетаем
+      active = false;   // Выходим
+      log("SlalomStop")   // Логируем выход
+    }
+  }
+  return active;   // Возрощаем статус объезда
 }
 
 // Движение по линии с использованием countOffset()
 void lineGoing() {
-  int8_t offset = countOffset();
+  int8_t Offset = offset.countOffset();
 
-  int correction = offset * Kp;
-  int leftSpeed  = SpeedMove - correction;
-  int rightSpeed = SpeedMove + correction;
+  int correction = Offset * Kp;
+  int leftSpeed  = SpeedMove - correction + LeftMotorCorrect;
+  int rightSpeed = SpeedMove + correction + RightMotorCorrect;
 
   // Ограничение скорости допустимым диапазоном
   leftSpeed  = constrain(leftSpeed,  -255, 255);
@@ -68,38 +212,33 @@ void lineGoing() {
 // Определение инверсной линии по двум крайним датчикам:
 // если оба крайних видят линию — меняем флаг инверсии
 void checkInversion() {
+  getDatas();
   bool left  = datas[0];
   bool right = datas[datasCount - 1];
   if (left && right) isInvers = !isInvers;
 }
 
-int8_t countOffset(){
-  static int8_t lastResult = 0;
-  bool wasLine = 0;
-  uint8_t afterLine = 0;
-  uint8_t beforeLine = 0;
-  getDatas();
-  for(int i = 0; i < datasCount; i++){
-    if(datas[i]){
-      wasLine = true;
-    }else{
-      if(wasLine) afterLine++;
-      else beforeLine++;
-    }
-  }
-  int8_t result = beforeLine - afterLine;
-  if(abs(result) == datasCount) result = (lastResult > 0) ? datasCount : 0 - datasCount;
-  lastResult = result;
-  return result;
-}
-
+// Получает имформацию о датчиках
 void getDatas() {
   for (uint8_t i = 0; i < datasCount; i++) {
-    bool raw = analogRead(dataPins[i]) < 500;
-    datas[i] = isInvers ? !raw : raw;
+    bool raw = analogRead(dataPins[i]) > 950;
+    datas[i] = isInvers ? (!raw) : raw;
   }
 }
 
+// Есть ли линия хотя бы под одним датчиком
+bool isLineDetected() {
+  getDatas();
+  for (uint8_t i = 0; i < datasCount; i++) {
+    bool raw_data = analogRead(dataPins[i]) > 950;
+    bool data = isInvers ? (!raw_data) : raw_data;
+    if (data) {
+      log("isLineDetected = true")
+      return true;
+    }
+  }
+  return false;
+}
 
 float measureDistance(int triggerPin, int echoPin) {
   // Подаём короткий импульс на trigger pin (10 мкс)
@@ -110,12 +249,14 @@ float measureDistance(int triggerPin, int echoPin) {
   digitalWrite(triggerPin, LOW);
 
   // Ждём импульс на echo и меряем его длительность в микросекундах
-  // Таймаут 25000 мкс (~4.3 м), чтобы не зависнуть при отсутствии эха
-  unsigned long duration = pulseIn(echoPin, HIGH, 25000UL);
+  // Таймаут 5000 мкс (~86 см), чтобы не зависнуть при отсутствии эха
+  unsigned long duration = pulseIn(echoPin, HIGH, 5000UL);
 
   // Переводим время в расстояние: скорость звука ~0.0343 см/мкс, делим на 2 — туда-обратно
   constexpr float SPEED_OF_SOUND_CM_PER_US = 0.0343f;
   float distance = SPEED_OF_SOUND_CM_PER_US * duration / 2.0f;
+
+  // log("distance: " + String(distance))
 
   return distance;
 }

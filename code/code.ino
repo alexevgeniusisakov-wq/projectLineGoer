@@ -7,20 +7,21 @@
 
 // Настройки
 #pragma region Настройки
-#define SpeedMove 55  // Дефолтная скорость движения
-#define MaxCorrect 25   // Максимальное отклонение от базовой скорости
-#define TimeToCorrect 30  // Время между пересчетами (ms)
-#define LeftMotorCorrect 0.9f // Кооректеровка для левого мотора
-#define RightMotorCorrect 1.1f   // Кооректеровка для правого мотора
+#define DeadZone 40   // Мертвая зона скорости
+#define SpeedMove 100    // Дефолтная скорость движения
+#define LeftMotorCorrect 0.89f // Кооректировка для левого мотора (коеффицент)
+#define RightMotorCorrect 1   // Кооректировка для правого мотора (коеффицент)
+#define MaxCorrect (SpeedMove - (DeadZone / min(LeftMotorCorrect, RightMotorCorrect))) /*(К)*/   // Максимальное отклонение от базовой скорости (можно формулу)
+#define TimeToCorrect 0  // Время между пересчетами (ms)
 // #define INVERTION  // Переключатель авто-инверсии
 #define SLALOM   // Переключатель слалома
 // #define LOG  // Переключатель логирования
 
 // Настройки слалома
-#define OFFSET_of_slalom 5               // Смещение для слалома (можно формулу)
+#define OFFSET_of_slalom 6               // Смещение для слалома (можно формулу)
 #define OFFSET_after_slalom datasCount   // Смещение после слалома (можно формулу)
-#define ObstacleDistance 10              // Расстояние до препятствия (см), при котором начинается объезд
-#define HardChechTime 5               // Время между пересчетами супер поиска (ms) 
+#define ObstacleDistance 15              // Расстояние до препятствия (см), при котором начинается объезд
+#define HardChechTime 0                // Время между пересчетами супер поиска (ms) 
 #define SectorTimeMs 250             // Длительность сведения с линии (ms)
 #define SlalomSpeed 70             // Скорость движения в стороны при сведении с линии
 #define TriggerPin 3             // Пин trigger ультразвукового датчика
@@ -36,7 +37,7 @@
   #define log(str) 
 #endif
 
-// Переменные Насткойки
+// Переменные Настройки
 bool isInvers = false;  // Флаг инверсии
 bool slalomDir = false;   // Направление сведения с линии (true — вправо, false — влево)
 uint8_t timeToCorrect = TimeToCorrect;  // Время между пересчетами
@@ -44,7 +45,7 @@ uint8_t timeToCorrect = TimeToCorrect;  // Время между пересче�
 // Константы
 const uint8_t dataPins[]  = {A0, A1, A2, A3, A4, A5, A6, A7};   // Пин каждого из датчков
 const uint8_t datasCount  = sizeof(dataPins) / sizeof(uint8_t); // Количество датчиков
-const float   Kp = MaxCorrect / datasCount;                     // Коэффициент пропорциональной регуляции смещения
+const float   Kp = (MaxCorrect) / ((datasCount - 2) * (datasCount - 2));             // Коэффициент пропорциональной регуляции смещения
 const uint8_t Offset_of_slalom = OFFSET_of_slalom;              // Предвычисление смещения во время слалома
 const uint8_t Offset_after_slalom = OFFSET_after_slalom;        // Предвычисление смещения после слалома
 
@@ -120,8 +121,8 @@ void setup() {
 
 void loop() {
   static uint32_t timer = 0;
-  if (timer <= millis()){
-    timer = millis() + timeToCorrect;
+  if (true /*timer <= millis()*/){
+    // timer = millis() + timeToCorrect;
     #ifdef INVERTION
       checkInversion();
     #endif
@@ -162,9 +163,15 @@ bool slalom() {
         log("Sector: 1")                // Логируем начало 2го сектора
       }
     } else if(sector == 1){
-      int correction = offset.lastResult * Kp;
-      int leftSpeed  = SpeedMove - correction;
-      int rightSpeed = SpeedMove + correction;
+      int correction = offset.lastResult * abs(offset.lastResult) * Kp;
+      int leftSpeed  = SpeedMove;
+      int rightSpeed = SpeedMove;
+
+      if(correction > 0){
+        leftSpeed  -= correction;
+      } else {
+        rightSpeed += correction;
+      }
 
       // Ограничение скорости допустимым диапазоном
       leftSpeed  = constrain(leftSpeed,  -255, 255);
@@ -198,9 +205,17 @@ bool slalom() {
 void lineGoing() {
   int8_t Offset = offset.countOffset();
 
-  int correction = Offset * Kp;
-  int leftSpeed  = SpeedMove - correction;
-  int rightSpeed = SpeedMove + correction;
+  int correction = Offset * abs(Offset) * Kp;
+  int leftSpeed  = SpeedMove;
+  int rightSpeed = SpeedMove;
+
+  if(correction > 0){
+    leftSpeed  -= correction;
+    // rightSpeed += correction * 0.0;
+  } else {
+    rightSpeed += correction;
+    // leftSpeed  -= correction * 0.0;
+  }
 
   // Ограничение скорости допустимым диапазоном
   leftSpeed  = constrain(leftSpeed,  -255, 255);
@@ -228,7 +243,6 @@ void getDatas() {
 
 // Есть ли линия хотя бы под одним датчиком
 bool isLineDetected() {
-  getDatas();
   for (uint8_t i = 0; i < datasCount; i++) {
     bool raw_data = analogRead(dataPins[i]) > 950;
     bool data = isInvers ? (!raw_data) : raw_data;

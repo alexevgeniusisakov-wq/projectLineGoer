@@ -92,11 +92,11 @@ void Driver::setMotorSpeeds(int leftSpeed, int rightSpeed) {
   bool M1Direction;
   bool M2Direction;
   
-  leftSpeed  = leftSpeed  *  leftMotor_CorrectKp;
+  leftSpeed  =  leftSpeed *  leftMotor_CorrectKp;
   rightSpeed = rightSpeed * rightMotor_CorrectKp;
 
-  if(abs(leftSpeed) < deadZone)leftSpeed = 0;
-  if(abs(rightSpeed) < deadZone)rightSpeed = 0;
+  if(abs(leftSpeed)  < deadZone) leftSpeed  = 0;
+  if(abs(rightSpeed) < deadZone) rightSpeed = 0;
 
   if(leftSpeed > 0) M1Direction = 0;
   else M1Direction = 1;

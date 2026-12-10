@@ -122,8 +122,8 @@ class Driver {
     uint8_t rightDirPin2;
 
     // Настройки
-    float leftMotor_CorrectKp = 0;
-    float rightMotor_CorrectKp = 0;
+    float leftMotor_CorrectKp = 1;
+    float rightMotor_CorrectKp = 1;
     uint8_t driverType;
     uint8_t deadZone;
     uint8_t StandartDeadZone = 70;

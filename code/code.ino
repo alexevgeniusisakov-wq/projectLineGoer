@@ -9,19 +9,17 @@
 #pragma region Настройки
 #define DeadZone 40   // Мертвая зона скорости
 #define SpeedMove 100    // Дефолтная скорость движения
-#define LeftMotorCorrect 0.89f // Кооректировка для левого мотора (коеффицент)
-#define RightMotorCorrect 1   // Кооректировка для правого мотора (коеффицент)
-#define MaxCorrect (SpeedMove - (DeadZone / min(LeftMotorCorrect, RightMotorCorrect))) /*(К)*/   // Максимальное отклонение от базовой скорости (можно формулу)
-#define TimeToCorrect 0  // Время между пересчетами (ms)
+#define LeftMotorCorrect 0.89f // Корректировка для левого мотора (коеффицент)
+#define RightMotorCorrect 1   // Корректировка для правого мотора (коеффицент)
+#define MaxCorrect (SpeedMove - (DeadZone / min(LeftMotorCorrect, RightMotorCorrect)))    // Максимальное отклонение от базовой скорости (можно формулу)
 // #define INVERTION  // Переключатель авто-инверсии
 #define SLALOM   // Переключатель слалома
 // #define LOG  // Переключатель логирования
 
 // Настройки слалома
-#define OFFSET_of_slalom 6               // Смещение для слалома (можно формулу)
-#define OFFSET_after_slalom datasCount   // Смещение после слалома (можно формулу)
+#define OFFSET_of_slalom 6               // Смещение для слалома (кол-во датчиков) (можно формулу)
+#define OFFSET_after_slalom datasCount   // Смещение после слалома (кол-во датчиков) (можно формулу)
 #define ObstacleDistance 15              // Расстояние до препятствия (см), при котором начинается объезд
-#define HardChechTime 0                // Время между пересчетами супер поиска (ms) 
 #define SectorTimeMs 250             // Длительность сведения с линии (ms)
 #define SlalomSpeed 70             // Скорость движения в стороны при сведении с линии
 #define TriggerPin 3             // Пин trigger ультразвукового датчика
@@ -40,7 +38,6 @@
 // Переменные Настройки
 bool isInvers = false;  // Флаг инверсии
 bool slalomDir = false;   // Направление сведения с линии (true — вправо, false — влево)
-uint8_t timeToCorrect = TimeToCorrect;  // Время между пересчетами
 
 // Константы
 const uint8_t dataPins[]  = {A0, A1, A2, A3, A4, A5, A6, A7};   // Пин каждого из датчков
@@ -120,21 +117,17 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t timer = 0;
-  if (true /*timer <= millis()*/){
-    // timer = millis() + timeToCorrect;
-    #ifdef INVERTION
-      checkInversion();
-    #endif
-    #ifdef SLALOM
-      bool isSlalom = slalom();
-      if(!isSlalom) {
-        lineGoing();
-      }
-    #else
+  #ifdef INVERTION
+    checkInversion();
+  #endif
+  #ifdef SLALOM
+    bool isSlalom = slalom();
+    if(!isSlalom) {
       lineGoing();
-    #endif
-  }
+    }
+  #else
+    lineGoing();
+  #endif
 }
 
 /** Слалом: при обнаружении препятствия намеренно сводит робота с линии
@@ -211,10 +204,8 @@ void lineGoing() {
 
   if(correction > 0){
     leftSpeed  -= correction;
-    // rightSpeed += correction * 0.0;
   } else {
     rightSpeed += correction;
-    // leftSpeed  -= correction * 0.0;
   }
 
   // Ограничение скорости допустимым диапазоном
@@ -269,8 +260,6 @@ float measureDistance(int triggerPin, int echoPin) {
   // Переводим время в расстояние: скорость звука ~0.0343 см/мкс, делим на 2 — туда-обратно
   constexpr float SPEED_OF_SOUND_CM_PER_US = 0.0343f;
   float distance = SPEED_OF_SOUND_CM_PER_US * duration / 2.0f;
-
-  // log("distance: " + String(distance))
-
+ку
   return distance;
 }

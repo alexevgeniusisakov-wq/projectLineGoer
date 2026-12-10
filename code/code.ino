@@ -151,7 +151,6 @@ bool slalom() {
     if(sector == 0) {
       driver.turnInPlace(slalomDir, SlalomSpeed);   // Едем в сторону, уводя робота с линии (направление — по флагу)
       if (millis() > endTime) {         // По истечении времени сведения — останавливаем cъезд
-        timeToCorrect = HardChechTime;  // Увеличиваем частоту
         sector++;                       // Меняем часть сектора
         log("Sector: 1")                // Логируем начало 2го сектора
       }
@@ -173,7 +172,6 @@ bool slalom() {
       driver.go(leftSpeed, rightSpeed);
 
       if (isLineDetected()) {   // По нахождении на линиию — останавливаем дугу
-        timeToCorrect = TimeToCorrect; // Уменьшаем частоту
         slalomDir = !slalomDir;   // Меняем направление дуги
         sector++;                 // Меняем часть сектора
         log("Sector: 2")          // Логируем начало 3го сектора
@@ -183,7 +181,6 @@ bool slalom() {
       sector = 0;       // Ресетаем
       // Пререстовляем ↓ переменную на виртуальное значение ↓
       offset.lastResult = (slalomDir) ? Offset_after_slalom : (0 - Offset_after_slalom);
-      delay(timeToCorrect);   // Ждем (защита)
       log("SlalomStop")       // Логируем конец
     } else {
       sector = 0;     // Ресетаем
@@ -260,6 +257,6 @@ float measureDistance(int triggerPin, int echoPin) {
   // Переводим время в расстояние: скорость звука ~0.0343 см/мкс, делим на 2 — туда-обратно
   constexpr float SPEED_OF_SOUND_CM_PER_US = 0.0343f;
   float distance = SPEED_OF_SOUND_CM_PER_US * duration / 2.0f;
-ку
+
   return distance;
 }

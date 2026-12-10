@@ -54,6 +54,7 @@ class Driver {
     
     // Методы настройки
     void setDeadZone(uint8_t MinMotorSpeedTmp);
+    void setCorrection(float KpL, float KpR);
 
     // Методы управления движением
     void forward(uint8_t Speed);
@@ -121,6 +122,8 @@ class Driver {
     uint8_t rightDirPin2;
 
     // Настройки
+    float leftMotor_CorrectKp = 1;
+    float rightMotor_CorrectKp = 1;
     uint8_t driverType;
     uint8_t deadZone;
     uint8_t StandartDeadZone = 70;
